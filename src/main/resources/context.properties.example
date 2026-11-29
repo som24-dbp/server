@@ -1,4 +1,4 @@
 db.driver=oracle.jdbc.driver.OracleDriver
 db.url=jdbc:oracle:thin:@dblab.dongduk.ac.kr:1521/orclpdb
-db.username=팀_계정_아이디
+db.username=dbp260106
 db.password=여기에_팀_계정_비밀번호
