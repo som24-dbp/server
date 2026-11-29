@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="mybatis.mapper.TodoMapper">
+    <sql id="todoColumns">
+        v.TODO_ID AS id, v.TITLE AS title, v.DESCRIPTION AS description,
+        v.STATUS AS status, v.IMPORTANCE AS importance, v.DUE_DATE AS dueDate,
+        v.CATEGORY_ID AS categoryId, c.CATEGORY_NAME AS categoryName,
+        v.USER_ID AS ownerId, u.NICKNAME AS ownerNickname,
+        TO_CHAR(v.CREATED_AT, 'YYYY-MM-DD"T"HH24:MI:SS') AS createdAt,
+        TO_CHAR(v.COMPLETED_AT, 'YYYY-MM-DD"T"HH24:MI:SS') AS completedAt,
+        v.PRIORITY_SCORE AS priorityScore,
+        CASE WHEN EXISTS (
+            SELECT 1 FROM PLAN_ITEM pi
+            JOIN DAILY_PLAN p ON p.PLAN_ID = pi.PLAN_ID
+            WHERE pi.TODO_ID = v.TODO_ID AND p.USER_ID = v.USER_ID
+              AND p.PLAN_DATE =
+                  TRUNC(CAST(SYSTIMESTAMP AT TIME ZONE 'Asia/Seoul' AS DATE) - 4/24)
+              AND NOT EXISTS (SELECT 1 FROM DAILY_REPORT r WHERE r.PLAN_ID = p.PLAN_ID)
+        ) THEN 1 ELSE 0 END AS inTodayPlan
+    </sql>
+
+    <sql id="todoSource">
+        FROM V_TODO_PRIORITY v
+        JOIN USER_INFO u ON u.USER_ID = v.USER_ID
+        LEFT JOIN CATEGORY c ON c.CATEGORY_ID = v.CATEGORY_ID AND c.USER_ID = v.USER_ID
+    </sql>
+
+    <select id="findPersonalTodos" parameterType="hashmap" resultType="model.dto.TodoListItem">
+        SELECT <include refid="todoColumns"/>
+        <include refid="todoSource"/>
+        <where>
+            v.USER_ID = #{userId} AND v.TEAM_ID IS NULL
+            <if test="keyword != null and keyword != ''">
+                AND (INSTR(LOWER(v.TITLE), LOWER(#{keyword})) > 0
+                     OR INSTR(LOWER(v.DESCRIPTION), LOWER(#{keyword})) > 0)
+            </if>
+            <if test="categoryId != null">AND v.CATEGORY_ID = #{categoryId}</if>
+            <if test="importance != null">AND v.IMPORTANCE = #{importance}</if>
+            <if test="status != null">AND v.STATUS = #{status}</if>
+        </where>
+        ORDER BY v.PRIORITY_SCORE DESC, v.TODO_ID
+    </select>
+
+    <select id="findPersonalTodo" resultType="model.dto.TodoListItem">
+        SELECT <include refid="todoColumns"/>
+        <include refid="todoSource"/>
+        WHERE v.TODO_ID = #{todoId} AND v.USER_ID = #{userId} AND v.TEAM_ID IS NULL
+    </select>
+
+    <!-- 변경 중인 투두와 선택한 카테고리를 같은 트랜잭션에서 잠근다. -->
+    <select id="lockPersonalOwner" parameterType="long" resultType="long">
+        SELECT USER_ID FROM TODO
+        WHERE TODO_ID = #{todoId} AND TEAM_ID IS NULL
+        FOR UPDATE
+    </select>
+
+    <select id="lockCategory" resultType="long">
+        SELECT CATEGORY_ID FROM CATEGORY
+        WHERE CATEGORY_ID = #{categoryId} AND USER_ID = #{userId}
+        FOR UPDATE
+    </select>
+
+    <select id="nextTodoId" resultType="long">
+        SELECT SEQ_TODO.NEXTVAL FROM DUAL
+    </select>
+
+    <insert id="insertTodo">
+        INSERT INTO TODO
+            (TODO_ID, USER_ID, TITLE, DESCRIPTION, IMPORTANCE, DUE_DATE,
+             CATEGORY_ID, STATUS, CREATED_AT)
+        VALUES
+            (#{todoId}, #{userId}, #{title}, #{description,jdbcType=VARCHAR},
+             #{importance}, #{dueDate,jdbcType=DATE}, #{categoryId,jdbcType=NUMERIC},
+             'PLANNED', CAST(SYSTIMESTAMP AT TIME ZONE 'Asia/Seoul' AS DATE))
+    </insert>
+
+    <update id="updateTodo">
+        UPDATE TODO
+        SET TITLE = #{title}, DESCRIPTION = #{description,jdbcType=VARCHAR},
+            IMPORTANCE = #{importance}, DUE_DATE = #{dueDate,jdbcType=DATE},
+            CATEGORY_ID = #{categoryId,jdbcType=NUMERIC}
+        WHERE TODO_ID = #{todoId} AND USER_ID = #{userId} AND TEAM_ID IS NULL
+    </update>
+
+    <update id="updateStatus">
+        UPDATE TODO
+        SET STATUS = #{status},
+            COMPLETED_AT = CASE
+                WHEN #{status} = 'COMPLETED' THEN
+                    COALESCE(COMPLETED_AT, CAST(SYSTIMESTAMP AT TIME ZONE 'Asia/Seoul' AS DATE))
+                ELSE NULL
+            END
+        WHERE TODO_ID = #{todoId} AND USER_ID = #{userId} AND TEAM_ID IS NULL
+    </update>
+
+    <update id="closePendingPasses" parameterType="long">
+        UPDATE TASK_PASS
+        SET PASS_STATUS = 'CLOSED',
+            RESPONDED_AT = CAST(SYSTIMESTAMP AT TIME ZONE 'Asia/Seoul' AS DATE)
+        WHERE TODO_ID = #{todoId} AND PASS_STATUS = 'PENDING'
+    </update>
+
+    <!-- 결산된 PLAN_ITEM은 남기고, DB의 ON DELETE SET NULL에 TODO_ID 정리를 맡긴다. -->
+    <delete id="deleteUnsettledPlanItems" parameterType="long">
+        DELETE FROM PLAN_ITEM
+        WHERE TODO_ID = #{todoId}
+          AND NOT EXISTS (
+              SELECT 1 FROM DAILY_REPORT r WHERE r.PLAN_ID = PLAN_ITEM.PLAN_ID
+          )
+    </delete>
+
+    <delete id="deleteTodo">
+        DELETE FROM TODO
+        WHERE TODO_ID = #{todoId} AND USER_ID = #{userId} AND TEAM_ID IS NULL
+    </delete>
+</mapper>
