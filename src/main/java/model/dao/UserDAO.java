@@ -44,13 +44,6 @@ public class UserDAO {
         }
     }
 
-    public int insert(String email, String passwordHash) throws Exception {
-        String sql = "INSERT INTO USER_INFO (USER_ID, EMAIL, PASSWORD_HASH) "
-                + "VALUES (SEQ_USER.NEXTVAL, ?, ?)";
-
-        return update(sql, new Object[] { email, passwordHash });
-    }
-
     public int updateSetup(long userId, String nickname, String characterType) throws Exception {
         String sql = "UPDATE USER_INFO SET NICKNAME = ?, CHARACTER_TYPE = ? WHERE USER_ID = ?";
 

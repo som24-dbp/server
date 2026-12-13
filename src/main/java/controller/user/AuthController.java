@@ -15,8 +15,9 @@ import model.domain.User;
 import model.service.TeamManager.RequestError;
 import model.service.UserManager;
 
-// 회원가입(POST /api/users), 로그인·로그아웃(POST /api/auth/login, /api/auth/logout)
-@WebServlet({"/api/users", "/api/auth/login", "/api/auth/logout"})
+// 이메일 로그인(테스트 계정용)·로그아웃 (POST /api/auth/login, /api/auth/logout)
+// 회원가입은 구글 로그인으로만 한다.
+@WebServlet({"/api/auth/login", "/api/auth/logout"})
 public class AuthController extends HttpServlet {
     private static final long serialVersionUID = 1L;
 
@@ -32,7 +33,6 @@ public class AuthController extends HttpServlet {
 
         try {
             switch (request.getServletPath()) {
-                case "/api/users" -> register(request, response);
                 case "/api/auth/login" -> login(request, response);
                 default -> logout(request, response);
             }
@@ -44,15 +44,6 @@ public class AuthController extends HttpServlet {
             log("회원 API 처리 실패", e);
             UserResponse.writeError(response, 500, "INTERNAL_ERROR", "회원 요청을 처리하지 못했습니다.");
         }
-    }
-
-    private void register(HttpServletRequest request, HttpServletResponse response)
-            throws Exception {
-        JsonNode body = UserResponse.readObject(request);
-        User user = userManager.register(
-                UserResponse.text(body, "email"), UserResponse.text(body, "password"));
-
-        UserResponse.writeJson(response, 201, UserResponse.userJson(user));
     }
 
     private void login(HttpServletRequest request, HttpServletResponse response)

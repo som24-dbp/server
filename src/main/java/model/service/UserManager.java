@@ -31,31 +31,7 @@ public class UserManager {
         return settlementManager;
     }
 
-    public User register(String email, String password) throws Exception {
-        String normalizedEmail = normalizeEmail(email);
-        validatePassword(password);
-
-        if (userDAO.findUserByEmail(normalizedEmail) != null) {
-            throw duplicateEmail();
-        }
-
-        try {
-            userDAO.insert(normalizedEmail, hash(password));
-        } catch (SQLException e) {
-            // 가입 요청이 겹칠 때 이메일 고유 제약으로 중복 차단
-            if (e.getErrorCode() == ORACLE_UNIQUE_CONSTRAINT_VIOLATION) {
-                throw duplicateEmail();
-            }
-            throw e;
-        }
-
-        User created = userDAO.findUserByEmail(normalizedEmail);
-        if (created == null) {
-            throw new SQLException("가입한 회원을 다시 조회하지 못했습니다.");
-        }
-        return created;
-    }
-
+    // 테스트 계정(비밀번호가 있는 계정)용 이메일 로그인. 가입은 구글 로그인으로만 한다.
     public User authenticate(String email, String password) throws SQLException {
         if (email == null || password == null || email.isBlank() || password.isEmpty()) {
             throw new IllegalArgumentException("이메일과 비밀번호를 입력해 주세요.");
@@ -104,22 +80,7 @@ public class UserManager {
         return settlementManager().settlePending(userId);
     }
 
-    private String normalizeEmail(String email) {
-        String value = email == null ? "" : email.strip();
-
-        if (value.length() > 255 || !value.matches("[^@\\s]+@[^@\\s]+\\.[^@\\s]+")) {
-            throw new IllegalArgumentException("이메일 형식이 올바르지 않습니다.");
-        }
-        return value;
-    }
-
-    private void validatePassword(String password) {
-        if (password == null || password.length() < 8 || password.length() > 64) {
-            throw new IllegalArgumentException("비밀번호는 8~64자로 입력해 주세요.");
-        }
-    }
-
-    // 비밀번호는 SHA-256 해시값(소문자 16진수)으로 저장
+    // 비밀번호는 SHA-256 해시값(소문자 16진수)으로 저장되어 있음
     static String hash(String password) {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
@@ -129,9 +90,6 @@ public class UserManager {
         }
     }
 
-    private RequestError duplicateEmail() {
-        return new RequestError(409, "EMAIL_DUPLICATED", "이미 가입한 이메일입니다.");
-    }
 
     public User loginWithGoogle(String googleSub, String email) throws Exception {
         User existingUser = userDAO.findUserByGoogleSub(googleSub);
