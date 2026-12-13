@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    세션 쿠키(JSESSIONID)에 SameSite=Lax를 붙여서 다른 사이트에서 보낸 POST·PUT·DELETE 요청에는
+    로그인 쿠키가 실리지 않게 한다 (CSRF 방지). 프론트는 같은 도메인에서 서비스하므로 영향 없음.
+-->
+<Context>
+    <CookieProcessor sameSiteCookies="lax"/>
+</Context>

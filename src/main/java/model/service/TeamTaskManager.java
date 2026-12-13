@@ -57,9 +57,11 @@ public class TeamTaskManager {
 
             taskDAO.update(conn, teamId, todoId, validated);
 
-            // 담당자 변경과 같은 트랜잭션에서 대기 중인 패스 종료
+            // 담당자 변경과 같은 트랜잭션에서 대기 중인 패스 종료,
+            // 이전 담당자의 결산 전 계획 항목은 인계 처리 (평가 대상 제외)
             if (oldOwner != validated.assigneeId()) {
                 taskDAO.closePendingPasses(conn, todoId);
+                taskDAO.handOverPlanItems(conn, todoId, oldOwner);
             }
 
             return readSavedTask(conn, userId, teamId, todoId);
