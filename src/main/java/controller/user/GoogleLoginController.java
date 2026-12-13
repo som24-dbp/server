@@ -153,6 +153,13 @@ public class GoogleLoginController extends HttpServlet {
         request.changeSessionId();
         session.setAttribute(UserSessionUtils.USER_SESSION_KEY, user.getId());
 
+        // 밀린 날 자동 결산 (실패해도 로그인은 유지)
+        try {
+            userManager.settlePendingDays(user.getId());
+        } catch (java.sql.SQLException | RuntimeException e) {
+            log("로그인 자동 결산 실패: userId=" + user.getId(), e);
+        }
+
         ObjectNode result = objectMapper.createObjectNode();
         ObjectNode userJson = result.putObject("user");
         userJson.put("id", user.getId().toString());
