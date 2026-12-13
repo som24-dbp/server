@@ -69,10 +69,9 @@
 
 | 메서드 | URI | 설명 |
 | --- | --- | --- |
-| POST | `/api/users` | 회원가입 (email, password) |
-| POST | `/api/auth/login` | 로그인 (밀린 날 자동 결산) |
+| GET · POST | `/rest/user/google` | 구글 로그인 · 가입 (nonce 발급 · ID 토큰으로 로그인, 밀린 날 자동 결산) |
+| POST | `/api/auth/login` | 이메일 로그인 (**테스트 계정용**, 회원가입은 구글로만) |
 | POST | `/api/auth/logout` | 로그아웃 |
-| GET · POST | `/rest/user/google` | 구글 로그인 (nonce 발급 · ID 토큰으로 로그인) |
 | GET | `/rest/user/google/start` → `/rest/user/google/callback` | 구글 리디렉션 로그인 |
 | GET | `/api/users/me` | 내 정보 |
 | PUT | `/api/users/me/setup` | 첫 설정 (nickname, characterType) |
