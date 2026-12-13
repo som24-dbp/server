@@ -28,6 +28,7 @@
 2. Eclipse → `File > Import > Maven > Existing Maven Projects` → 클론한 폴더 선택
 3. `src/main/resources/context.properties.example`을 복사해서 `context.properties` 만들기
 4. `context.properties`에 팀 DB 계정 비밀번호 입력 (**이 파일은 커밋되지 않습니다**)
+   - 구글 로그인을 쓰려면 `google.client.id`도 입력합니다. 비어 있으면 구글 로그인 API만 동작하지 않습니다. 값은 팀원에게 받거나 Google Cloud Console의 OAuth 클라이언트에서 확인합니다.
 5. Servers 창에서 Tomcat 11에 프로젝트 추가 → Start
 6. `http://localhost:8080/somtodo/` 접속 확인
 
