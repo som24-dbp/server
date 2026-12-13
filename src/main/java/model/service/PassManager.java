@@ -38,14 +38,13 @@ public class PassManager {
         String validMessage = text;
 
         return inTransaction(conn -> {
-            TodoState todo = dao.lockTodo(conn, todoId);
+            // 담당자인지 잠금 없이 먼저 확인해서, 권한 없는 요청이 남의 작업을 잠그지 않게 함
+            requireOwner(dao.findTodo(conn, todoId), userId);
 
-            if (todo == null) {
-                throw new RequestError(404, "NOT_FOUND", "작업을 찾을 수 없습니다.");
-            }
-            if (todo.ownerId() != userId) {
-                throw new RequestError(403, "FORBIDDEN", "내가 담당하는 작업만 패스할 수 있습니다.");
-            }
+            // 확인 후 잠그고 다시 검사 (그 사이 담당자가 바뀌었을 수 있음)
+            TodoState todo = dao.lockTodo(conn, todoId);
+            requireOwner(todo, userId);
+
             if (todo.teamId() == null) {
                 throw new RequestError(400, "NOT_TEAM_TASK", "팀 작업만 패스할 수 있습니다.");
             }
@@ -62,6 +61,15 @@ public class PassManager {
             long passId = dao.create(conn, todoId, userId, toUserId, validMessage);
             return dao.findById(conn, passId);
         });
+    }
+
+    private void requireOwner(TodoState todo, long userId) {
+        if (todo == null) {
+            throw new RequestError(404, "NOT_FOUND", "작업을 찾을 수 없습니다.");
+        }
+        if (todo.ownerId() != userId) {
+            throw new RequestError(403, "FORBIDDEN", "내가 담당하는 작업만 패스할 수 있습니다.");
+        }
     }
 
     public List<TaskPass> list(long userId, String box) throws SQLException {
@@ -134,24 +142,27 @@ public class PassManager {
     }
 
     private PassRow lockPending(Connection conn, long userId, long passId) throws SQLException {
+        // 받은 사람인지 잠금 없이 먼저 확인해서, 권한 없는 요청이 남의 작업을 잠그지 않게 함
+        PassRow peek = requireRecipient(dao.find(conn, passId), userId);
+
         // 팀 작업 수정과 같은 순서(TODO → TASK_PASS)로 잠가서 교착 방지
-        Long todoId = dao.findTodoId(conn, passId);
-        if (todoId != null) {
-            dao.lockTodo(conn, todoId);
+        dao.lockTodo(conn, peek.todoId());
+        PassRow pass = requireRecipient(dao.lock(conn, passId), userId);
+
+        if (!"PENDING".equals(pass.status())) {
+            throw alreadyAnswered();
         }
 
-        PassRow pass = dao.lock(conn, passId);
+        return pass;
+    }
 
+    private PassRow requireRecipient(PassRow pass, long userId) {
         if (pass == null) {
             throw new RequestError(404, "NOT_FOUND", "패스 요청을 찾을 수 없습니다.");
         }
         if (pass.toUserId() != userId) {
             throw new RequestError(403, "FORBIDDEN", "요청을 받은 사람만 응답할 수 있습니다.");
         }
-        if (!"PENDING".equals(pass.status())) {
-            throw alreadyAnswered();
-        }
-
         return pass;
     }
 

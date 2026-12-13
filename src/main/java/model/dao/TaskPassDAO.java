@@ -36,8 +36,16 @@ public class TaskPassDAO {
     public record PassRow(long todoId, long fromUserId, long toUserId, String status) {
     }
 
+    public TodoState findTodo(Connection conn, long todoId) throws SQLException {
+        return readTodo(conn, todoId, "");
+    }
+
     public TodoState lockTodo(Connection conn, long todoId) throws SQLException {
-        String sql = "SELECT USER_ID, TEAM_ID, STATUS FROM TODO WHERE TODO_ID = ? FOR UPDATE";
+        return readTodo(conn, todoId, " FOR UPDATE");
+    }
+
+    private TodoState readTodo(Connection conn, long todoId, String lock) throws SQLException {
+        String sql = "SELECT USER_ID, TEAM_ID, STATUS FROM TODO WHERE TODO_ID = ?" + lock;
 
         try (PreparedStatement statement = conn.prepareStatement(sql)) {
             statement.setLong(1, todoId);
@@ -140,21 +148,17 @@ public class TaskPassDAO {
         }
     }
 
-    public Long findTodoId(Connection conn, long passId) throws SQLException {
-        String sql = "SELECT TODO_ID FROM TASK_PASS WHERE PASS_ID = ?";
-
-        try (PreparedStatement statement = conn.prepareStatement(sql)) {
-            statement.setLong(1, passId);
-
-            try (ResultSet rows = statement.executeQuery()) {
-                return rows.next() ? rows.getLong("TODO_ID") : null;
-            }
-        }
+    public PassRow find(Connection conn, long passId) throws SQLException {
+        return readPassRow(conn, passId, "");
     }
 
     public PassRow lock(Connection conn, long passId) throws SQLException {
+        return readPassRow(conn, passId, " FOR UPDATE");
+    }
+
+    private PassRow readPassRow(Connection conn, long passId, String lock) throws SQLException {
         String sql = "SELECT TODO_ID, FROM_USER_ID, TO_USER_ID, PASS_STATUS FROM TASK_PASS "
-                   + "WHERE PASS_ID = ? FOR UPDATE";
+                   + "WHERE PASS_ID = ?" + lock;
 
         try (PreparedStatement statement = conn.prepareStatement(sql)) {
             statement.setLong(1, passId);

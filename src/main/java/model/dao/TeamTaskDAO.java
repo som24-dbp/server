@@ -28,6 +28,7 @@ public class TeamTaskDAO {
                        SELECT 1 FROM PLAN_ITEM pi
                        JOIN DAILY_PLAN p ON p.PLAN_ID = pi.PLAN_ID
                        WHERE pi.TODO_ID = v.TODO_ID AND p.USER_ID = ?
+                         AND pi.RESULT <> 'HANDED_OVER'
                          AND p.PLAN_DATE =
                              TRUNC(CAST(SYSTIMESTAMP AT TIME ZONE 'Asia/Seoul' AS DATE) - 4/24)
                          AND NOT EXISTS (
