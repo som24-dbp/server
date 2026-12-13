@@ -134,14 +134,14 @@ public class ReportDAO {
     }
 
     public void markResults(Connection conn, long planId) throws SQLException {
-        // 인계 항목은 그대로 두고, 결산 기준 시각 이전 완료면 DONE
+        // 인계 항목은 그대로 두고, 결산 기준 시각까지 완료했으면 DONE
         String sql = """
                 UPDATE PLAN_ITEM pi
                 SET RESULT = CASE WHEN EXISTS (
                         SELECT 1 FROM TODO t, DAILY_PLAN p
                         WHERE t.TODO_ID = pi.TODO_ID AND p.PLAN_ID = pi.PLAN_ID
                           AND t.STATUS = 'COMPLETED'
-                          AND t.COMPLETED_AT <""" + " " + CUTOFF + """
+                          AND t.COMPLETED_AT <=""" + " " + CUTOFF + """
                     ) THEN 'DONE' ELSE 'NOT_DONE' END
                 WHERE pi.PLAN_ID = ? AND pi.RESULT = 'PENDING'
                 """;

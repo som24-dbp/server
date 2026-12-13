@@ -28,19 +28,29 @@ public class SettlementManager {
 
     // 하루 마치기: 밀린 날을 먼저 자동 결산한 뒤 오늘을 수동 결산
     public DailyReport finishToday(long userId) throws SQLException {
-        settlePending(userId);
+        // 오전 4시 경계에 걸쳐도 같은 날짜로 처리하도록 오늘 날짜를 한 번만 계산
+        LocalDate today = today();
+        settlePendingBefore(userId, today);
 
-        return inTransaction(conn -> settle(conn, userId, dao.today(conn), MANUAL));
+        return inTransaction(conn -> settle(conn, userId, today, MANUAL));
     }
 
     // 로그인 시 어제까지 결산하지 않은 날을 오래된 날부터 자동 결산
     public int settlePending(long userId) throws SQLException {
+        return settlePendingBefore(userId, today());
+    }
+
+    private LocalDate today() throws SQLException {
+        try (Connection conn = connectionManager.getConnection()) {
+            return dao.today(conn);
+        }
+    }
+
+    private int settlePendingBefore(long userId, LocalDate today) throws SQLException {
         LocalDate start;
-        LocalDate today;
 
         try (Connection conn = connectionManager.getConnection()) {
             start = dao.findPendingStart(conn, userId);
-            today = dao.today(conn);
         }
 
         if (start == null) {
