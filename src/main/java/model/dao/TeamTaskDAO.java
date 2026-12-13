@@ -209,6 +209,27 @@ public class TeamTaskDAO {
         }
     }
 
+    public void handOverPlanItems(Connection conn, long todoId, long oldOwnerId)
+            throws SQLException {
+        // 담당자가 바뀐 작업은 이전 담당자의 결산 전 계획에서 인계 항목으로 처리
+        String sql = """
+                UPDATE PLAN_ITEM pi
+                SET RESULT = 'HANDED_OVER'
+                WHERE pi.TODO_ID = ? AND pi.RESULT = 'PENDING'
+                  AND pi.PLAN_ID IN (
+                      SELECT p.PLAN_ID FROM DAILY_PLAN p
+                      WHERE p.USER_ID = ?
+                        AND NOT EXISTS (SELECT 1 FROM DAILY_REPORT r WHERE r.PLAN_ID = p.PLAN_ID)
+                  )
+                """;
+
+        try (PreparedStatement statement = conn.prepareStatement(sql)) {
+            statement.setLong(1, todoId);
+            statement.setLong(2, oldOwnerId);
+            statement.executeUpdate();
+        }
+    }
+
     public void closePendingPasses(Connection conn, long todoId) throws SQLException {
         String sql = "UPDATE TASK_PASS SET PASS_STATUS = 'CLOSED', RESPONDED_AT = "
                 + SEOUL_NOW + " WHERE TODO_ID = ? AND PASS_STATUS = 'PENDING'";

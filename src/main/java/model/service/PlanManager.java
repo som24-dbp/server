@@ -30,7 +30,7 @@ public class PlanManager {
 
     public TodayView getToday(long userId) throws SQLException {
         try (Connection conn = connectionManager.getConnection()) {
-            return readToday(conn, userId);
+            return readToday(conn, userId, dao.today(conn));
         }
     }
 
@@ -43,7 +43,8 @@ public class PlanManager {
         }
 
         return inTransaction(conn -> {
-            PlanRow plan = dao.lockOrCreate(conn, userId, dao.today(conn));
+            LocalDate today = dao.today(conn);
+            PlanRow plan = dao.lockOrCreate(conn, userId, today);
             requireOpen(plan);
 
             if (plan.rest()) {
@@ -60,14 +61,15 @@ public class PlanManager {
             }
 
             dao.confirm(conn, plan.id());
-            return readToday(conn, userId);
+            return readToday(conn, userId, today);
         });
     }
 
     // 확정 후 추가: ADDED_LATE = 'Y'
     public TodayView addItem(long userId, long todoId) throws SQLException {
         return inTransaction(conn -> {
-            PlanRow plan = dao.lock(conn, userId, dao.today(conn));
+            LocalDate today = dao.today(conn);
+            PlanRow plan = dao.lock(conn, userId, today);
 
             if (plan == null || !plan.confirmed()) {
                 throw new RequestError(409, "PLAN_NOT_CONFIRMED", "오늘 계획을 먼저 확정해 주세요.");
@@ -81,7 +83,7 @@ public class PlanManager {
                 throw notCandidate();
             }
 
-            return readToday(conn, userId);
+            return readToday(conn, userId, today);
         });
     }
 
@@ -102,14 +104,15 @@ public class PlanManager {
                 dao.markRest(conn, plan.id(), true);
             }
 
-            return readToday(conn, userId);
+            return readToday(conn, userId, today);
         });
     }
 
     // 휴식일 취소 (결산 전에만)
     public TodayView cancelRest(long userId) throws SQLException {
         return inTransaction(conn -> {
-            PlanRow plan = dao.lock(conn, userId, dao.today(conn));
+            LocalDate today = dao.today(conn);
+            PlanRow plan = dao.lock(conn, userId, today);
 
             if (plan == null || !plan.rest()) {
                 throw new RequestError(409, "NOT_REST_DAY", "오늘은 휴식일이 아닙니다.");
@@ -117,12 +120,13 @@ public class PlanManager {
             requireOpen(plan);
 
             dao.markRest(conn, plan.id(), false);
-            return readToday(conn, userId);
+            return readToday(conn, userId, today);
         });
     }
 
-    private TodayView readToday(Connection conn, long userId) throws SQLException {
-        LocalDate today = dao.today(conn);
+    // 처리한 계획과 같은 날짜로 응답 (오전 4시 경계에 걸쳐도 다른 날 계획을 돌려주지 않음)
+    private TodayView readToday(Connection conn, long userId, LocalDate today)
+            throws SQLException {
         return new TodayView(dao.findByDate(conn, userId, today),
                 dao.findPlanCandidates(conn, userId, today));
     }
