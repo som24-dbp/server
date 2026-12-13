@@ -2,3 +2,8 @@ db.driver=oracle.jdbc.driver.OracleDriver
 db.url=jdbc:oracle:thin:@dblab.dongduk.ac.kr:1521/orclpdb
 db.username=dbp260106
 db.password=여기에_팀_계정_비밀번호
+
+# 구글 로그인 (Google Cloud Console의 OAuth 클라이언트)
+google.client.id=
+google.client.secret=
+google.redirect.uri=http://localhost:8080/somtodo/rest/user/google/callback
